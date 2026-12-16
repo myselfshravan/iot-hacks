@@ -8,6 +8,9 @@ void WifiLink::begin(const char* hostname, const Network* networks, size_t count
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(hostname);
   WiFi.setSleep(false);  // keeps the web server and Alexa responsive
+  // macOS asks for an IPv6 address first and waits 5 s if none comes back,
+  // so <host>.local felt dead in browsers. With IPv6 on, mDNS answers both.
+  WiFi.enableIPv6();
 }
 
 void WifiLink::update() {
