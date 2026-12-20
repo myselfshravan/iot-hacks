@@ -1,0 +1,49 @@
+# ambisync config. Copy to ambisync.toml (gitignored) and edit.
+# Every key below is shown with its default. CLI flags override this file.
+
+[layout]
+# LEDs on each edge of the monitor. Default: 27" 16:9 screen, 60 LED/m strip.
+top = 36
+right = 20
+bottom = 36
+left = 20
+# Corner where LED 0 sits: "top-left" | "top-right" | "bottom-right" | "bottom-left"
+start = "bottom-left"
+# Direction the strip runs, seen from the front of the screen: "cw" | "ccw"
+direction = "cw"
+# Strip starts this many LEDs past the corner (negative = before it)
+offset = 0
+# LED slots skipped in the middle of the bottom edge (behind the monitor stand)
+bottom_gap = 0
+# Average this many consecutive LEDs into one colour (1 = one zone per LED)
+leds_per_zone = 1
+
+[network]
+# ESP32 (or stock WLED) address; mDNS name, hostname or IP
+host = "ambisync.local"
+# WLED realtime UDP port
+port = 21324
+# Seconds without packets before the strip fades to black (255 = never)
+timeout = 2
+
+[capture]
+# "mss" = real screen capture, "synthetic" = generated test frames
+source = "mss"
+# mss monitor index: 1 = primary, 2 = second screen, 0 = all screens combined
+monitor = 1
+# Depth of the sampled band along each edge, fraction of screen width/height
+edge_depth = 0.08
+# Frames are downsampled to about this many pixels wide before averaging
+sample_width = 160
+
+[color]
+fps = 30.0
+# Smoothing time constant in seconds (0 = off). Higher = calmer, laggier.
+smoothing = 0.12
+# Brightness ceiling, 0..1
+max_brightness = 0.8
+# Gamma applied before sending (WS2812B PWM is linear)
+gamma = 2.2
+# Host current budget in mA (estimate: 60 mA per LED at full white).
+# Keep it under the firmware cap (LED_MAX_MA, 3000 by default).
+max_milliamps = 2500.0
