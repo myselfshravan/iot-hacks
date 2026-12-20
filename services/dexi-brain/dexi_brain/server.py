@@ -4,7 +4,7 @@
   GET  /api/status            Dexi's live state, the last context, timing
   GET  /api/log               thought log, newest first
   POST /api/replay            {"id": n}       replay a logged thought on Dexi
-  GET  /api/memory            notes, days, recent lines
+  GET  /api/memory            notes, days, lines, recent (won't repeat), llm_view (memory.summary())
   POST /api/memory/note       {"text": "..."} add a note
   POST /api/memory/forget     {"index": n}    delete a note
   POST /api/say               {"text": "..."}
@@ -29,7 +29,8 @@ PAGE = (Path(__file__).parent / "console.html").read_bytes()
 log = logging.getLogger("dexi-brain")
 
 
-def serve(host: str, port: int, dexi: Dexi, memory: Memory, shared: Shared, model: str) -> None:
+def serve(host: str, port: int, dexi: Dexi, memory: Memory, shared: Shared,
+          model: str) -> ThreadingHTTPServer:
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):  # keep the terminal for thoughts
             pass
@@ -51,6 +52,11 @@ def serve(host: str, port: int, dexi: Dexi, memory: Memory, shared: Shared, mode
         def do_GET(self):
             if self.path == "/":
                 return self._send(200, PAGE, "text/html; charset=utf-8")
+            if self.path == "/api/pets":  # Dexi HTTP: never under the lock (it can take 4 s)
+                try:
+                    return self._json(dexi.pets())
+                except Exception as e:
+                    return self._json({"error": str(e)}, 502)
             with shared.lock:
                 if self.path == "/api/status":
                     return self._json({
@@ -60,25 +66,26 @@ def serve(host: str, port: int, dexi: Dexi, memory: Memory, shared: Shared, mode
                         "uptime_s": round(time.time() - shared.started)})
                 if self.path == "/api/log":
                     return self._json(list(reversed(memory.data["log"])))
-                if self.path == "/api/pets":
-                    return self._json(dexi.pets())
                 if self.path == "/api/memory":
                     d = memory.data
-                    return self._json({"notes": d["notes"], "days": d["days"], "lines": d["lines"][-10:]})
+                    return self._json({"notes": d["notes"], "days": d["days"], "lines": d["lines"][-10:],
+                                       "recent": memory.recent_lines(), "llm_view": memory.summary()})
             self._json({"error": "not found"}, 404)
 
         def do_POST(self):
             try:
                 body = self._body()
-                with shared.lock:
-                    if self.path == "/api/replay":
+                if self.path == "/api/replay":
+                    with shared.lock:
                         e = memory.find_log(int(body["id"]))
-                        if not e:
-                            return self._json({"error": "no such thought"}, 404)
-                        dexi.mood(e["mood"], secs=10)
-                        if e["say"]:
-                            dexi.say(e["say"], secs=10)
-                        return self._json({"ok": True})
+                        e = dict(e) if e else None
+                    if not e:
+                        return self._json({"error": "no such thought"}, 404)
+                    dexi.mood(e["mood"], secs=10)  # outside the lock: Dexi may be slow or offline
+                    if e["say"]:
+                        dexi.say(e["say"], secs=10)
+                    return self._json({"ok": True})
+                with shared.lock:
                     if self.path == "/api/memory/note":
                         memory.note(body["text"])
                         memory.save()
@@ -111,3 +118,4 @@ def serve(host: str, port: int, dexi: Dexi, memory: Memory, shared: Shared, mode
     elif host == "127.0.0.1":
         shown = "localhost"
     log.info("console: http://%s:%d", shown, port)
+    return server
