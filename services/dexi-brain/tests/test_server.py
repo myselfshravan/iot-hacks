@@ -49,6 +49,9 @@ class TestConsole(ConsoleServerTest):
         code, page = self.request("/")
         self.assertEqual(code, 200)
         self.assertIn("dexi console", page)
+        for panel in ('id="pets"', 'id="log"', 'id="notes"', 'id="recent"', 'id="week"', 'id="tabs"'):
+            self.assertTrue(panel in page, f"console is missing {panel}")
+        self.assertNotIn("<script src", page)  # no CDN / external scripts
 
     def test_memory_has_llm_view(self):
         code, m = self.request("/api/memory")

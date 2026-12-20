@@ -1,7 +1,11 @@
 <!doctype html>
 <!--
   Dexi console: served by the brain at http://localhost:8765 (dexi_brain/server.py).
-  Live status, replayable thought log, memory, and controls.
+  One screen, three panels: pet (switcher + controls), phrases (replayable log),
+  memory (what Dexi remembers, and exactly what the LLM sees).
+  The page itself never scrolls; only the phrase, note and recent-line lists do.
+  Below 820 px wide a tab bar shows one panel at a time.
+  Plain HTML/CSS/JS: no framework, no build step, no network beyond this server.
 -->
 <html lang="en">
 
@@ -27,24 +31,31 @@
       box-sizing: border-box;
     }
 
+    html,
+    body {
+      height: 100%;
+      overflow: hidden;
+    }
+
     body {
       margin: 0;
       background: var(--bg);
       color: var(--fg);
-      font: 13px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font: 13px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+      height: 100vh;
+      height: 100dvh;
     }
 
     header {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px 18px;
+      gap: 4px 18px;
       align-items: center;
-      padding: 10px 16px;
+      padding: 8px 14px;
       border-bottom: 1px solid var(--line);
-      position: sticky;
-      top: 0;
-      background: var(--bg);
-      z-index: 1;
+      min-width: 0;
     }
 
     header b {
@@ -67,17 +78,30 @@
       color: var(--red);
     }
 
-    main {
-      display: grid;
-      grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
-      gap: 12px;
-      padding: 12px 16px;
+    .tag {
+      color: var(--blue);
     }
 
-    @media (max-width: 820px) {
-      main {
-        grid-template-columns: 1fr;
-      }
+    .mood {
+      color: var(--amber);
+    }
+
+    .rem {
+      color: var(--green);
+    }
+
+    nav {
+      grid-row: 2;
+      display: none;
+    }
+
+    main {
+      grid-row: 3; /* row 2 is the phone tab bar, hidden on desktop */
+      display: grid;
+      grid-template-columns: minmax(220px, 0.75fr) minmax(0, 1.3fr) minmax(300px, 1fr);
+      gap: 10px;
+      padding: 10px 14px;
+      min-height: 0;
     }
 
     section {
@@ -86,10 +110,28 @@
       border-radius: 8px;
       padding: 10px 12px;
       min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
-    h2 {
-      margin: 0 0 8px;
+    .block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+    }
+
+    .grow {
+      flex: 1 1 0;
+      min-height: 60px;
+    }
+
+    h2,
+    h3 {
+      margin: 0;
       font-size: 12px;
       font-weight: 600;
       color: var(--dim);
@@ -98,24 +140,32 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
     }
 
-    .col {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      min-width: 0;
+    h2 {
+      color: var(--coral);
+    }
+
+    h3 .k {
+      text-transform: none;
+      letter-spacing: 0;
+      font-weight: normal;
+    }
+
+    .scroll {
+      overflow: auto;
+      min-height: 0;
     }
 
     button,
-    input,
-    select {
+    input {
       font: inherit;
       color: var(--fg);
       background: #18202a;
       border: 1px solid var(--line);
       border-radius: 6px;
-      padding: 4px 8px;
+      padding: 3px 8px;
     }
 
     button {
@@ -127,26 +177,72 @@
       color: var(--coral);
     }
 
+    button.on {
+      border-color: var(--coral);
+      color: var(--coral);
+      background: #241a16;
+    }
+
     input {
       width: 100%;
+      min-width: 0;
+    }
+
+    input[type=checkbox] {
+      width: auto;
+      margin: 0 4px 0 0;
+      accent-color: var(--coral);
+    }
+
+    label {
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+      color: var(--dim);
+      cursor: pointer;
     }
 
     .row {
       display: flex;
       gap: 6px;
+      align-items: center;
     }
 
-    #log {
-      max-height: calc(100vh - 150px);
-      overflow: auto;
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
     }
 
+    /* pet switcher */
+    #pets {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 6px;
+    }
+
+    #pets button {
+      text-align: left;
+      padding: 6px 8px;
+    }
+
+    #pets button small {
+      display: block;
+      color: var(--dim);
+    }
+
+    #pets button.on small {
+      color: var(--coral);
+    }
+
+    /* phrases */
     .entry {
       display: grid;
-      grid-template-columns: auto 1fr auto;
-      gap: 2px 10px;
-      padding: 6px 2px;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 0 10px;
+      padding: 5px 2px;
       border-bottom: 1px dashed var(--line);
+      align-items: start;
     }
 
     .entry .t {
@@ -155,7 +251,6 @@
     }
 
     .entry .say {
-      color: var(--fg);
       word-break: break-word;
     }
 
@@ -170,21 +265,54 @@
       font-size: 12px;
     }
 
-    .tag {
-      color: var(--blue);
+    .entry button {
+      grid-row: span 2;
+      min-width: 34px;
     }
 
-    .mood {
-      color: var(--amber);
-    }
-
-    .rem {
+    .entry button.done {
       color: var(--green);
+      border-color: var(--green);
+    }
+
+    .entry button.fail {
+      color: var(--red);
+      border-color: var(--red);
+    }
+
+    /* memory */
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    li {
+      display: flex;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: start;
+      padding: 3px 0;
+      border-bottom: 1px dashed var(--line);
+      word-break: break-word;
+    }
+
+    li button {
+      padding: 0 6px;
+      flex: none;
+    }
+
+    #recent {
+      max-height: 12em;
+    }
+
+    #recent li {
+      color: var(--dim);
     }
 
     dl {
       display: grid;
-      grid-template-columns: auto 1fr;
+      grid-template-columns: auto minmax(0, 1fr);
       gap: 2px 12px;
       margin: 0;
     }
@@ -198,48 +326,68 @@
       word-break: break-word;
     }
 
-    ul {
-      list-style: none;
-      margin: 0 0 8px;
-      padding: 0;
-      max-height: 260px;
-      overflow: auto;
-    }
-
-    li {
-      display: flex;
-      gap: 8px;
-      justify-content: space-between;
-      padding: 3px 0;
-      border-bottom: 1px dashed var(--line);
-    }
-
-    li button {
-      padding: 0 6px;
-    }
-
-    .moods {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      margin-bottom: 8px;
-    }
-
     table {
       width: 100%;
       border-collapse: collapse;
+      font-size: 12px;
     }
 
     td,
     th {
       text-align: left;
-      padding: 2px 4px;
+      padding: 1px 3px;
       border-bottom: 1px dashed var(--line);
+      white-space: nowrap;
     }
 
     th {
       color: var(--dim);
       font-weight: normal;
+    }
+
+    td.llm {
+      color: var(--green);
+    }
+
+    /* phone: one panel at a time */
+    @media (max-width: 820px) {
+      nav {
+        display: flex;
+        border-bottom: 1px solid var(--line);
+      }
+
+      nav button {
+        flex: 1;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        padding: 9px 0;
+        color: var(--dim);
+        text-transform: uppercase;
+        letter-spacing: .08em;
+      }
+
+      nav button.on {
+        color: var(--coral);
+        box-shadow: inset 0 -2px 0 var(--coral);
+      }
+
+      main {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 8px;
+      }
+
+      main>section {
+        display: none;
+      }
+
+      main>section.shown {
+        display: flex;
+      }
+
+      #status-extra {
+        display: none;
+      }
     }
   </style>
 </head>
@@ -249,69 +397,91 @@
     <span><b>dexi</b><span class="k">@brain</span> <span class="k">~ $</span></span>
     <span><span class="k">status</span> <span id="status">…</span></span>
     <span><span class="k">mood</span> <span id="mood" class="mood">…</span></span>
-    <span><span class="k">next thought</span> <span id="next">…</span></span>
-    <span><span class="k">model</span> <span id="model">…</span></span>
+    <span><span class="k">next</span> <span id="next">…</span></span>
+    <span id="status-extra"><span class="k">model</span> <span id="model">…</span></span>
   </header>
 
-  <main>
-    <section>
-      <h2><span>thought log</span><input id="filter" placeholder="filter: slack, touch, sleepy…" style="width:220px"></h2>
-      <div id="log"></div>
-    </section>
+  <nav id="tabs">
+    <button data-tab="pet">pet</button>
+    <button data-tab="phrases" class="on">phrases</button>
+    <button data-tab="memory">memory</button>
+  </nav>
 
-    <div class="col">
-      <section>
-        <h2>control</h2>
-        <div class="moods" id="moods"></div>
+  <main>
+    <section id="panel-pet">
+      <h2><span>pet</span><span id="petFree" class="k"></span></h2>
+      <div class="block">
+        <div id="pets"><span class="k">loading…</span></div>
+        <span class="k" id="petMsg">refresh art: <code>uv run dexi-pets upload clawd</code></span>
+      </div>
+      <div class="block">
+        <h3>mood</h3>
+        <div class="chips" id="moods"></div>
+      </div>
+      <div class="block">
+        <h3>say</h3>
         <form class="row" id="sayForm">
           <input id="sayText" maxlength="76" placeholder="make dexi say…" autocomplete="off">
           <button>say</button>
         </form>
-        <div class="row" style="margin-top:6px">
-          <button id="think">think now</button>
-        </div>
-      </section>
-
-      <section>
-        <h2><span>pet</span><span id="petFree" class="k"></span></h2>
-        <div class="moods" id="pets"></div>
-        <span class="k">refresh art: <code>uv run dexi-pets upload clawd</code></span>
-      </section>
-
-      <section>
-        <h2>what dexi sees</h2>
+        <div class="row"><button id="think">think now</button><span id="thinkMsg" class="k"></span></div>
+      </div>
+      <div class="block scroll">
+        <h3>what dexi sees</h3>
         <dl id="ctx"></dl>
-      </section>
+      </div>
+    </section>
 
-      <section>
-        <h2><span>memory</span><span id="noteCount" class="k"></span></h2>
-        <ul id="notes"></ul>
+    <section id="panel-phrases" class="shown">
+      <h2><span>phrases</span><span id="logCount" class="k"></span></h2>
+      <div class="row">
+        <input id="filter" placeholder="filter: slack, touch, sleepy…" autocomplete="off">
+        <label><input type="checkbox" id="spokenOnly" checked>spoken only</label>
+      </div>
+      <div id="log" class="scroll grow"></div>
+    </section>
+
+    <section id="panel-memory">
+      <h2><span>memory</span></h2>
+      <div class="block grow">
+        <h3><span>known facts</span><span id="noteCount" class="k"></span></h3>
+        <ul id="notes" class="scroll"></ul>
         <form class="row" id="noteForm">
           <input id="noteText" maxlength="140" placeholder="teach dexi something…" autocomplete="off">
           <button>add</button>
         </form>
-      </section>
-
-      <section>
-        <h2>days</h2>
+      </div>
+      <div class="block">
+        <h3><span>won't repeat</span><span class="k">told to the LLM</span></h3>
+        <ul id="recent" class="scroll"></ul>
+      </div>
+      <div class="block">
+        <h3><span>this week</span><span class="k"><span class="ok">green</span> = LLM's view</span></h3>
         <table>
           <thead>
-            <tr><th>date</th><th>pets</th><th>first</th><th>last</th></tr>
+            <tr><th>day</th><th>pets</th><th>petting</th><th>around</th></tr>
           </thead>
-          <tbody id="days"></tbody>
+          <tbody id="week"></tbody>
         </table>
-      </section>
-    </div>
+      </div>
+    </section>
   </main>
 
   <script>
     const $ = (id) => document.getElementById(id);
     const MOODS = ['neutral', 'happy', 'excited', 'love', 'sleepy', 'sad', 'angry', 'surprised', 'hot', 'cold', 'curious'];
-    let logData = [];
+    const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-    const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const get = (url) => fetch(url).then((r) => r.json());
-    const post = (url, body) => fetch(url, { method: 'POST', body: JSON.stringify(body || {}) }).then((r) => r.json());
+    // Everything from the server (LLM lines, notes, app and pet names) is untrusted: esc() or textContent only.
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    async function call(url, body) {
+      const r = await fetch(url, body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || data.error) throw new Error(data.error || `HTTP ${r.status}`);
+      return data;
+    }
+    const get = (url) => call(url);
+    const post = (url, body) => call(url, body || {});
 
     function when(iso) {
       const d = new Date(iso);
@@ -320,18 +490,7 @@
         d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
 
-    function renderLog() {
-      const f = $('filter').value.toLowerCase();
-      const rows = logData.filter((e) => !f || JSON.stringify(e).toLowerCase().includes(f));
-      $('log').innerHTML = rows.map((e) => `
-        <div class="entry">
-          <span class="t">${when(e.time)}</span>
-          <span class="say ${e.say ? '' : 'quiet'}">${e.say ? '“' + esc(e.say) + '”' : '(stayed quiet)'}</span>
-          <button data-replay="${e.id}" title="replay on Dexi">▶</button>
-          <span class="meta"><span class="tag">${esc(e.trigger)}</span>${e.app ? ' · in ' + esc(e.app) : ''} · <span class="mood">${esc(e.mood)}</span>${e.remember ? ' · <span class="rem">remembered: ' + esc(e.remember) + '</span>' : ''}</span>
-        </div>`).join('') || '<span class="k">no thoughts yet</span>';
-    }
-
+    // ---- header -----------------------------------------------------------
     async function refreshStatus() {
       try {
         const s = await get('/api/status');
@@ -343,70 +502,173 @@
         $('model').textContent = s.model;
         const c = s.context || {};
         $('ctx').innerHTML = Object.entries({ time: c.time, outside: c.weather_outside, you: c.owner_away_for, app: c.owner_is_using, dexi: s.dexi_url })
-          .filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+          .filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('') || '<span class="k">nothing yet</span>';
       } catch {
         $('status').textContent = 'brain offline';
         $('status').className = 'err';
       }
     }
 
+    // ---- phrases ----------------------------------------------------------
+    let logData = [], logSig = '';
+    const replays = new Map(); // id -> {state: 'busy'|'done'|'fail', err}
+
+    function replayButton(e) {
+      const r = replays.get(e.id) || {};
+      const label = r.state === 'busy' ? '…' : r.state === 'done' ? '✓' : r.state === 'fail' ? '✗' : '▶';
+      const title = r.state === 'fail' ? 'replay failed: ' + r.err : e.say ? 'replay on Dexi (mood + line)' : 'replay mood on Dexi';
+      return `<button data-replay="${e.id}" class="${r.state || ''}" title="${esc(title)}">${label}</button>`;
+    }
+
+    function renderLog() {
+      const f = $('filter').value.toLowerCase();
+      const spoken = $('spokenOnly').checked;
+      const rows = logData.filter((e) => (!spoken || e.say) && (!f || JSON.stringify(e).toLowerCase().includes(f)));
+      $('logCount').textContent = `${rows.length} of ${logData.length}`;
+      $('log').innerHTML = rows.map((e) => `
+        <div class="entry">
+          <span class="t">${esc(when(e.time))}</span>
+          <span class="say ${e.say ? '' : 'quiet'}">${e.say ? '“' + esc(e.say) + '”' : '(stayed quiet)'}</span>
+          ${replayButton(e)}
+          <span class="meta"><span class="tag">${esc(e.trigger)}</span>${e.app ? ' · in ' + esc(e.app) : ''} · <span class="mood">${esc(e.mood)}</span>${e.remember ? ' · <span class="rem">remembered: ' + esc(e.remember) + '</span>' : ''}</span>
+        </div>`).join('') || `<span class="k">${logData.length ? 'nothing matches' : 'no thoughts yet'}</span>`;
+    }
+
     async function refreshLog() {
-      logData = await get('/api/log');
-      renderLog();
+      try {
+        const data = await get('/api/log');
+        const sig = data.length + ':' + (data[0] ? data[0].id : 0);
+        if (sig === logSig) return; // unchanged: keep scroll position and replay marks
+        logData = data;
+        logSig = sig;
+        renderLog();
+      } catch { /* brain offline: the header already says so */ }
     }
 
+    async function replay(id) {
+      const set = (state, err) => {
+        replays.set(id, { state, err });
+        const e = logData.find((x) => x.id === id);
+        const old = document.querySelector(`[data-replay="${id}"]`);
+        if (e && old) old.outerHTML = replayButton(e);
+      };
+      set('busy');
+      try {
+        await post('/api/replay', { id });
+        set('done');
+      } catch (err) {
+        set('fail', err.message);
+      }
+      setTimeout(() => { if (replays.get(id)?.state === 'done') set(undefined); }, 4000); // back to ▶
+    }
+
+    // ---- memory -----------------------------------------------------------
     async function refreshMemory() {
-      const m = await get('/api/memory');
+      let m;
+      try { m = await get('/api/memory'); } catch { return; }
       $('noteCount').textContent = m.notes.length + ' notes';
-      $('notes').innerHTML = m.notes.map((n, i) =>
-        `<li><span><span class="k">${n.date}</span> ${esc(n.text)}</span><button data-forget="${i}" title="forget">×</button></li>`
+      // newest first; data-forget keeps the server-side index
+      $('notes').innerHTML = m.notes.map((n, i) => [n, i]).reverse().map(([n, i]) =>
+        `<li><span><span class="k">${esc(n.date)}</span> ${esc(n.text)}</span><button data-forget="${i}" title="forget this">×</button></li>`
       ).join('') || '<li class="k">nothing yet</li>';
-      $('days').innerHTML = Object.entries(m.days).sort().reverse().slice(0, 14).map(([d, v]) =>
-        `<tr><td>${d}</td><td>${v.pets}</td><td>${v.first_seen || '-'}</td><td>${v.last_seen || '-'}</td></tr>`).join('');
+      $('recent').innerHTML = (m.recent || []).filter(Boolean).slice().reverse()
+        .map((l) => `<li>“${esc(l)}”</li>`).join('') || '<li class="k">nothing said yet</li>';
+
+      // pets per day (raw) next to the qualitative view the LLM gets (llm_view)
+      const v = m.llm_view || {};
+      const seen = {}; // weekday -> view; previous_days spans 7 days back, so today goes in last
+      for (const d of v.previous_days || []) seen[d.day] = d;
+      seen[DAYS[new Date().getDay()]] = v.today || {};
+      const rows = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(); d.setDate(d.getDate() - i);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const raw = m.days[key], name = DAYS[d.getDay()], llm = seen[name];
+        const around = raw && raw.first_seen ? `${raw.first_seen}–${raw.last_seen || '?'}` : '-';
+        rows.push(`<tr><td>${i ? name.slice(0, 3) : 'today'} <span class="k">${key.slice(5)}</span></td>` +
+          `<td>${raw ? esc(raw.pets) : '-'}</td><td class="llm">${llm && raw ? esc(llm.petting) : '<span class="k">-</span>'}</td><td>${esc(around)}</td></tr>`);
+      }
+      $('week').innerHTML = rows.join('');
     }
 
+    // ---- pets -------------------------------------------------------------
+    async function refreshPets() {
+      try {
+        renderPets(await get('/api/pets'));
+      } catch (err) {
+        $('petFree').textContent = '';
+        $('pets').innerHTML = '<span class="err">dexi unreachable</span>';
+        $('petMsg').textContent = 'retrying every 15 s';
+        $('petMsg').title = err.message;
+      }
+    }
+
+    function renderPets(p) {
+      $('petFree').textContent = p.free_kb + ' KB free';
+      $('petMsg').innerHTML = 'refresh art: <code>uv run dexi-pets upload clawd</code>';
+      $('petMsg').title = '';
+      $('pets').replaceChildren(...p.pets.map((x) => {
+        const b = document.createElement('button');
+        b.append(x.name === 'builtin' ? 'blob' : x.name);
+        const small = document.createElement('small');
+        small.textContent = x.name === 'builtin' ? 'built-in' : `${x.kb} KB`;
+        b.append(small);
+        b.className = x.name === p.active ? 'on' : '';
+        b.title = x.name === p.active ? 'active pet' : 'switch to ' + x.name;
+        b.onclick = async () => {
+          small.textContent = 'switching…';
+          try { renderPets(await post('/api/pets/use', { name: x.name })); } catch (err) {
+            $('petMsg').textContent = 'switch failed: ' + err.message;
+            refreshPets();
+          }
+        };
+        return b;
+      }));
+    }
+
+    // ---- controls ---------------------------------------------------------
     $('moods').replaceChildren(...MOODS.map((m) => {
       const b = document.createElement('button');
       b.textContent = m;
-      b.onclick = () => post('/api/mood', { mood: m }).then(refreshStatus);
+      b.onclick = () => post('/api/mood', { mood: m }).catch(() => { }).then(refreshStatus);
       return b;
     }));
     $('sayForm').onsubmit = (e) => {
       e.preventDefault();
-      if ($('sayText').value.trim()) post('/api/say', { text: $('sayText').value.trim() });
+      const t = $('sayText').value.trim();
+      if (t) post('/api/say', { text: t }).catch((err) => { $('thinkMsg').textContent = 'say failed: ' + err.message; });
       $('sayText').value = '';
     };
     $('noteForm').onsubmit = (e) => {
       e.preventDefault();
-      if ($('noteText').value.trim()) post('/api/memory/note', { text: $('noteText').value.trim() }).then(refreshMemory);
+      const t = $('noteText').value.trim();
+      if (t) post('/api/memory/note', { text: t }).catch(() => { }).then(refreshMemory);
       $('noteText').value = '';
     };
-    $('think').onclick = () => post('/api/think').then(() => setTimeout(() => { refreshStatus(); refreshLog(); }, 4000));
+    $('think').onclick = () => {
+      $('thinkMsg').textContent = 'thinking…';
+      post('/api/think').catch(() => { }).then(() => setTimeout(() => {
+        $('thinkMsg').textContent = ''; refreshStatus(); refreshLog(); refreshMemory();
+      }, 4000));
+    };
     $('filter').oninput = renderLog;
+    $('spokenOnly').onchange = renderLog;
     document.addEventListener('click', (e) => {
-      const r = e.target.dataset.replay, f = e.target.dataset.forget;
-      if (r) post('/api/replay', { id: Number(r) });
-      if (f) post('/api/memory/forget', { index: Number(f) }).then(refreshMemory);
+      const t = e.target.closest('button');
+      if (!t) return;
+      if (t.dataset.replay) replay(Number(t.dataset.replay));
+      if (t.dataset.forget) post('/api/memory/forget', { index: Number(t.dataset.forget) }).catch(() => { }).then(refreshMemory);
+      if (t.dataset.tab) {
+        for (const b of document.querySelectorAll('[data-tab]')) b.classList.toggle('on', b === t);
+        for (const s of document.querySelectorAll('main > section')) s.classList.toggle('shown', s.id === 'panel-' + t.dataset.tab);
+      }
     });
-
-    async function refreshPets() {
-      try {
-        const p = await get('/api/pets');
-        $('petFree').textContent = p.free_kb + ' KB free';
-        $('pets').replaceChildren(...p.pets.map((x) => {
-          const b = document.createElement('button');
-          b.textContent = x.name + (x.kb ? ` (${x.kb}K)` : '');
-          if (x.name === p.active) b.style.cssText = 'border-color:var(--coral);color:var(--coral)';
-          b.onclick = () => post('/api/pets/use', { name: x.name }).then(refreshPets);
-          return b;
-        }));
-      } catch { $('pets').textContent = 'dexi unreachable'; }
-    }
 
     refreshStatus(); refreshLog(); refreshMemory(); refreshPets();
     setInterval(refreshStatus, 2000);
     setInterval(refreshLog, 5000);
     setInterval(refreshMemory, 15000);
+    setInterval(refreshPets, 15000);
   </script>
 </body>
 
