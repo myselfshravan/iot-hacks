@@ -26,7 +26,7 @@ void handleSet(String args) {
 void begin(AcController& ac, HealthFn health) {
   acRef = &ac;
   healthFn = health;
-  Serial.println("Serial: set mode=cool temp=24 fan=low swing=1 power=1 | state | health");
+  Serial.println("Serial: set mode=cool temp=24 fan=low swing=1 power=1 | resend | state | health");
 }
 
 void update() {
@@ -35,8 +35,9 @@ void update() {
   line.trim();
   if (line == "state") Serial.println(acRef->json());
   else if (line == "health") Serial.println(healthFn());
+  else if (line == "resend") acRef->resend("serial");
   else if (line.startsWith("set ")) handleSet(line.substring(4));
-  else Serial.println("ERR: set k=v [k=v...] | state | health");
+  else Serial.println("ERR: set k=v [k=v...] | resend | state | health");
 }
 
 }  // namespace serial_console

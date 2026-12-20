@@ -22,25 +22,68 @@ String jsonNumber(float v) { return isnan(v) ? "null" : String(v, 1); }
 
 }  // namespace
 
-AcController::AcController(IrPort& ir, Climate& climate, StatusLed& led)
-    : ir_(ir), climate_(climate), led_(led) {}
+AcController::AcController(IrPort& ir, Climate& climate, PowerSense& power, StatusLed& led)
+    : ir_(ir), climate_(climate), power_(power), led_(led), verifier_(config::kPowerDriftMs) {}
 
 void AcController::begin() {
   prefs_.begin("kelvin");
   if (prefs_.getBytesLength("ac") == sizeof(state_))
     prefs_.getBytes("ac", &state_, sizeof(state_));
+  cmd_ = state_;  // boards from before the "cmd" key: assume the state was sent
+  if (prefs_.getBytesLength("cmd") == sizeof(cmd_))
+    prefs_.getBytes("cmd", &cmd_, sizeof(cmd_));
+
+  verifier_.addCheck(&power_);    // fast: seconds, every on/off, may resend once
+  verifier_.addCheck(&climate_);  // slow: minutes, cooling start/stop only
+  lastExpect_ = {state_.power, 0};
+  verifier_.boot(lastExpect_, millis());
+}
+
+void AcController::update() {
+  if (!verifier_.update(millis())) return;
+  Serial.printf("AC ignored the last command (%s): resending once\n", verifier_.reason());
+  bool heard = transmit(state_);
+  echo_ = heard;
+  resends_++;
+  verifier_.onResent(heard, millis());
+  Serial.println(json());
 }
 
 void AcController::command(const wavess::State& next, const char* source) {
-  uint64_t bits = wavess::encode(next);
+  bool heard = transmit(next);
+  echo_ = heard;
+  adopt(next, source, heard);
+}
+
+void AcController::resend(const char* source) {
+  // After a miss the change is still owed, so expect the same air move again;
+  // otherwise the AC is probably already there and only power can be judged.
+  bool retry = verifier_.status() == Verifier::Status::kUnverified;
+  lastExpect_ = {state_.power, retry ? lastExpect_.airMove : 0};
+  Serial.printf("Resend (%s)\n", source);
+  bool heard = transmit(state_);
+  echo_ = heard;
+  resends_++;
+  climate_.expect(0);  // drop any stale air check; the verifier re-arms below
+  verifier_.onChange(lastExpect_, heard, millis());
+  Serial.println(json());
+}
+
+// Sends one state with echo check + retry. True if our receiver heard it.
+bool AcController::transmit(const wavess::State& s) {
+  uint64_t bits = wavess::encode(s);
   led_.flashTx();
-  echo_ = 0;
-  for (int attempt = 1; attempt <= config::kMaxSendAttempts && !echo_; attempt++) {
+  bool heard = false;
+  for (int attempt = 1; attempt <= config::kMaxSendAttempts && !heard; attempt++) {
     wavess::send(ir_.tx(), bits);
-    echo_ = waitForEcho(bits);
-    Serial.printf("TX #%d 0x%010llX echo=%s\n", attempt, bits, echo_ ? "yes" : "no");
+    heard = waitForEcho(bits);
+    Serial.printf("TX #%d 0x%010llX echo=%s\n", attempt, bits, heard ? "yes" : "no");
   }
-  adopt(next, source);
+  if (s != cmd_) {
+    cmd_ = s;
+    prefs_.putBytes("cmd", &cmd_, sizeof(cmd_));
+  }
+  return heard;
 }
 
 void AcController::onIrFrame(const decode_results& frame) {
@@ -53,15 +96,17 @@ void AcController::onIrFrame(const decode_results& frame) {
   Serial.printf("RX 0x%010llX%s\n", bits, known ? "" : " (unknown layout)");
   if (!known || seen == state_) return;  // unknown, our own echo, or a repeat
   echo_ = -1;
-  adopt(seen, "remote");
+  adopt(seen, "remote", true);  // we decoded it, so the AC's receiver got it too (likely)
 }
 
-void AcController::adopt(const wavess::State& next, const char* source) {
+void AcController::adopt(const wavess::State& next, const char* source, bool irHeard) {
   wavess::State before = state_;
   state_ = next;
   source_ = source;
   seq_++;
-  climate_.expect(expectedAirMove(before));
+  lastExpect_ = {state_.power, expectedAirMove(before)};
+  climate_.expect(0);  // the verifier arms the checks that apply to this change
+  verifier_.onChange(lastExpect_, irHeard, millis());
   prefs_.putBytes("ac", &state_, sizeof(state_));
   if (listener_) listener_(state_);
   Serial.println(json());
@@ -104,7 +149,14 @@ String AcController::json() const {
   j += ",\"source\":\"" + String(source_) + "\"";
   j += ",\"seq\":" + String(seq_);
   j += ",\"echo_ok\":" + String(echo_ < 0 ? "null" : echo_ ? "true" : "false");
-  j += ",\"confirm\":\"" + String(Climate::name(climate_.confirm())) + "\"";
+  j += ",\"confirm\":\"" + String(Climate::confirmName(climate_.confirm())) + "\"";
+  // The one field to read: what the evidence says (docs/kelvin-status.md).
+  j += ",\"status\":\"" + String(Verifier::name(verifier_.status())) + "\"";
+  j += ",\"status_reason\":\"" + String(verifier_.reason()) + "\"";
+  int sensed = power_.observedPower();
+  j += ",\"power_sensed\":" + String(sensed < 0 ? "null" : sensed ? "true" : "false");
+  j += ",\"cmd_same\":" + String(cmd_ == state_ ? "true" : "false");  // false: remote changed it since
+  j += ",\"resends\":" + String(resends_);
   j += ",\"air_c\":" + jsonNumber(climate_.tempC());
   j += ",\"air_rh\":" + jsonNumber(climate_.humidity());
   j += ",\"rssi\":" + String(WiFi.RSSI());

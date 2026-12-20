@@ -19,6 +19,7 @@ One ESP32 can drive every IR device in a room. The same LED sends NEC to the pro
 | 26 | IR TX → 220R → 2N2222A base |
 | 25 | DHT data |
 | 33 | DHT VCC (driven HIGH) |
+| 34 | *Proposed, not wired:* CT clamp for Kelvin power sense (`docs/kelvin-status.md`) |
 | VIN (5 V) | IR LED supply, via 220R |
 | Free (column j) | 13, 32; 12 must be LOW at boot; 34, 35, 36, 39 are input-only |
 

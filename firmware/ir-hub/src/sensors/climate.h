@@ -5,12 +5,15 @@
 // AC off -> rises back toward room temperature. If the expected move happens
 // within kWindowMs the command is "confirmed", otherwise "unconfirmed".
 // With the sensor elsewhere (or absent) it just reports room readings.
+// It is one of the verifier's ReactionChecks (the slow one: never resends).
 #pragma once
 
 #include <Arduino.h>
 #include <DHT.h>
 
-class Climate {
+#include "../ac/reaction_check.h"
+
+class Climate : public ReactionCheck {
  public:
   enum class Confirm { kNone, kPending, kConfirmed, kUnconfirmed };
 
@@ -28,11 +31,17 @@ class Climate {
   // direction: -1 air should get colder, +1 warmer, 0 nothing to confirm.
   void expect(int direction);
 
+  // ReactionCheck: judges cooling start/stop from the outlet air.
+  bool arm(const AcExpectation& e, uint32_t nowMs) override;
+  Verdict verdict(uint32_t nowMs) override;
+  const char* name() const override { return "air"; }
+  const char* contradiction() const override { return "no air change in 3 min"; }
+
   bool ok() const { return !isnan(tempC_); }
   float tempC() const { return tempC_; }
   float humidity() const { return humidity_; }
   Confirm confirm() const { return confirm_; }
-  static const char* name(Confirm c);
+  static const char* confirmName(Confirm c);
 
  private:
   uint8_t powerPin_;

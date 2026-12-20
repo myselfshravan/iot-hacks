@@ -1,4 +1,4 @@
-# Handoff: current status (updated 2026-10-11)
+# Handoff: current status (updated 2026-12-20)
 
 Layout, commands and rules are in `CLAUDE.md`. History and the original brief are in `docs/journal.md`.
 
@@ -17,16 +17,18 @@ Brain: `services/dexi-brain`. Its console at localhost:8765 has a replayable tho
 
 ## Kelvin (AC remote) features
 - Alexa device renamed **"Room AC"**, because "AC" clashes with a Control4 scene.
-- **Delivery feedback:**
+- **Status from evidence** (2026-12-20, branch `sleepytoken/2026-12-20-esp32-hacks-room-ac-reliable-control-and`, compiles and `make test` passes; **not yet flashed**): `/state.status` is `unknown` / `sent` / `checking` / `verified` / `unverified`, with `status_reason`. Rules, CT clamp plan and the hardware test checklist: `docs/kelvin-status.md`.
   - `echo_ok`: the hub's own receiver heard the frame it sent. If not, it resends, up to 3 attempts.
   - `confirm`: the DHT sensor in the outlet air saw the air move ≥1.5 °C within 3 minutes.
+  - Optional CT clamp (`src/sensors/power_sense.*`, off by default): one automatic resend if the AC ignores a command, and catches changes the hub never saw.
+  - Resend: page button, `GET /resend`, serial `resend`.
 - **Status LED (GPIO 2):**
   - solid: online;
   - slow blink: Wi-Fi down;
   - fast flicker: sending.
 - **Phone page:**
   - an offline banner;
-  - IR and AC-reaction badges;
+  - one status pill + reason; Power reads "On?" and a Resend button appears when unverified;
   - air temperature and humidity;
   - a Projector tab, kept as a side extra (the AC is the main job).
 - **Reliability:**
@@ -43,6 +45,7 @@ Brain: `services/dexi-brain`. Its console at localhost:8765 has a replayable tho
 - The **IR proximity sensor** (FC-51-like) is already on hand, for wave and hover reactions. Needs its pin labels first.
 
 ## Next steps
+0. Kelvin status branch: `make check`, `make test`, flash, then the checklist in `docs/kelvin-status.md`. Merge and push once it passes.
 1. Put the board near the AC on a USB charger (battery would last only 2-3 days). Run the sensor lead into the outlet air so "AC reacted ✓" works.
 2. Optional: remote access over HTTPS via a Cloudflare Tunnel. This needs an always-on Pi or similar device in the same house.
 3. Dexi (ESP32 #2) also drives the monitor LED strip. Strip and HyperHDR screen sync work; tune capture display and layout by eye.

@@ -10,7 +10,7 @@ void Climate::begin() {
   lastReadMs_ = millis();  // DHT22 needs ~2 s after power-up; first read at +5 s
 }
 
-const char* Climate::name(Confirm c) {
+const char* Climate::confirmName(Confirm c) {
   switch (c) {
     case Confirm::kPending: return "pending";
     case Confirm::kConfirmed: return "confirmed";
@@ -28,6 +28,20 @@ void Climate::expect(int direction) {
   baselineC_ = tempC_;
   expectSinceMs_ = millis();
   confirm_ = Confirm::kPending;
+}
+
+bool Climate::arm(const AcExpectation& e, uint32_t) {
+  expect(e.airMove);
+  return confirm_ == Confirm::kPending;
+}
+
+ReactionCheck::Verdict Climate::verdict(uint32_t) {
+  switch (confirm_) {
+    case Confirm::kPending: return Verdict::kPending;
+    case Confirm::kConfirmed: return Verdict::kConfirmed;
+    case Confirm::kUnconfirmed: return Verdict::kContradicted;
+    default: return Verdict::kIdle;
+  }
 }
 
 void Climate::update() {

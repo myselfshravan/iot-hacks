@@ -20,6 +20,16 @@ constexpr uint8_t kDhtPowerPin = 33;    // DHT VCC (driven HIGH)
 constexpr int kMaxSendAttempts = 3;     // resend until our receiver hears the echo
 constexpr uint32_t kEchoWaitMs = 250;   // a WAVESS frame lasts ~90 ms
 
+// Power sense (optional): CT clamp on the AC supply, see docs/kelvin-status.md.
+// Not fitted yet, so off. To enable: kPowerSensePin = 34 (ADC1 only: ADC2
+// stops working while Wi-Fi is on), read power_mv_pp in /health with the AC
+// off and on, and set kPowerOnMvPp between the two. Values below are guesses.
+constexpr uint8_t kPowerSensePin = 0xFF;    // 0xFF = no sensor
+constexpr uint16_t kPowerOnMvPp = 80;       // peak-to-peak mV at/above this = AC on (hypothesis)
+constexpr uint16_t kPowerHysteresisMv = 20; // must drop this far below kPowerOnMvPp to read off
+constexpr uint32_t kPowerSettleMs = 8000;   // after a command, judge on/off this much later
+constexpr uint32_t kPowerDriftMs = 30000;   // between commands, flag a mismatch held this long
+
 // Robustness
 constexpr uint32_t kWatchdogMs = 30000; // reboot if loop() stalls this long
 
