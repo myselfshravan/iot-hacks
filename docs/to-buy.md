@@ -24,10 +24,10 @@ Prices are in ₹, checked 2026-10-11. **Best** is the cheaper in-stock option.
 | **SG90** micro servo | A wagging tail or tilting head | [₹105](https://robocraze.com/products/sg90-micro-servo-motor) | [₹123](https://www.flyrobo.in/sg90-9g-micro-pro-servo) | RC |
 | **TP4056** charger (Type-C) + battery | Cordless | [₹19](https://robocraze.com/products/tp4056-battery-charger-c-type-module-with-protection-1) + 3.7 V 1000 mAh [₹185](https://robocraze.com/products/3-7v-1000mah-li-ion-battery) | [₹19](https://www.flyrobo.in/tp4056-1a-li-ion-lithium-battery-charging-module-with-current-protection-type-c) + 500 mAh [₹276](https://www.flyrobo.in/3.7v-500mah-lipo-rechargeable-battery-lithium-polymer) | RC |
 
-### Also needed
+### No longer needed
 | Part | Why | Robocraze | FlyRobo |
 |---|---|---|---|
-| **ESP32 30-pin (CP2102)** | ESP32 #3 for the ambient lights (Dexi took #2) | [₹420](https://robocraze.com/products/nodemcu-32-wifi-bluetooth-esp32-development-board30-pin) | [₹438](https://www.flyrobo.in/esp32-node-mcu-wifi-bluetooth-development-module-30-pin) |
+| ~~**ESP32 30-pin (CP2102)**~~ | Was ESP32 #3 for the ambient lights. Not needed: the strip now runs on Dexi's ESP32 #2 (`firmware/dexi/src/light/`). | [₹420](https://robocraze.com/products/nodemcu-32-wifi-bluetooth-esp32-development-board30-pin) | [₹438](https://www.flyrobo.in/esp32-node-mcu-wifi-bluetooth-development-module-30-pin) |
 
 **Already on hand:**
 - The IR proximity sensor (FC-51-like), which gives wave and hover reactions.
