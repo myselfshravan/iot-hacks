@@ -12,14 +12,22 @@ cp .env.example .env      # then paste your API key into .env
 uv run dexi-brain
 ```
 
-**Console:** http://localhost:8765 is a terminal-style dashboard with:
-- live status and what Dexi sees;
-- a filterable thought log, where ▶ replays any past line on Dexi;
-- memory notes you can view, add or delete;
-- per-day stats;
-- mood and say controls, plus "think now".
+**Console:** http://localhost:8765 is a terminal-style dashboard that fits one screen (the page never scrolls; long lists scroll inside their panel):
+- **Pet:** switch pets (the active one is highlighted, with sizes and free flash; "blob" is the built-in face), set a mood, make Dexi say something, "think now", and what Dexi sees right now.
+- **Phrases:** recent lines, newest first, with a filter and a "spoken only" toggle. ▶ replays a line on Dexi (its mood plus the line, for 10 s) and turns into ✓, or ✗ with the error on hover.
+- **Memory:** known facts (add or forget), the lines the LLM is told not to repeat, and this week's days with the raw pet counts next to what the LLM actually sees.
 
-Set `CONSOLE_HOST=0.0.0.0` to open it from your phone.
+Below 820 px wide (a phone) a tab bar shows one panel at a time. Set `CONSOLE_HOST=0.0.0.0` to open it from your phone. If Dexi is unplugged, the pet panel says "dexi unreachable" and retries every 15 s; the rest keeps working.
+
+API (JSON, used by the page): `GET /api/status`, `/api/log`, `/api/memory` (`notes`, `days`, `lines`, `recent`, `llm_view`), `/api/pets`; `POST /api/replay {"id"}`, `/api/memory/note {"text"}`, `/api/memory/forget {"index"}`, `/api/say`, `/api/mood`, `/api/think`, `/api/pets/use {"name"}`.
+
+Try the console without the board or an API key, and run the tests:
+
+```sh
+uv run python -m tests.demo_console             # http://localhost:8766, synthetic data, fake Dexi
+uv run python -m tests.demo_console --offline   # same, with Dexi "unplugged"
+uv run python -m unittest -v                    # server tests (stdlib unittest)
+```
 
 **Touch gestures:**
 - The firmware records each gesture in full: every press duration and every gap between presses.
