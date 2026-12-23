@@ -8,7 +8,9 @@ const char kAcHtml[] PROGMEM = R"WEB(<!doctype html>
   Kelvin, the AC remote page, served at "/".
   Edit this file, then `make build` regenerates ac_html.h (tools/embed_web.py).
   Talks to the JSON API in src/net/web_api.cpp. The projector has its own page (projector.html).
-  Designed to fit one phone screen without scrolling (min ~360x640).
+  Designed to fit one screen without scrolling: portrait phones down to ~360x560
+  usable, and laptops. The status pill shows what the evidence says, not what was
+  last sent (docs/kelvin-status.md).
   No swing control: the indoor multi-split FCU has no louvre, so swing stays as-is.
 -->
 <html lang="en">
@@ -142,7 +144,7 @@ const char kAcHtml[] PROGMEM = R"WEB(<!doctype html>
     /* Hero: temperature + power, takes the spare height */
     .hero {
       flex: 1;
-      min-height: 150px;
+      min-height: 130px;
       display: grid;
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
@@ -188,6 +190,12 @@ const char kAcHtml[] PROGMEM = R"WEB(<!doctype html>
     #power.on {
       background: var(--on);
       color: #04210f;
+    }
+
+    /* Status unverified: the AC may not be in this state */
+    #power.doubt {
+      outline: 2px dashed var(--bad);
+      outline-offset: -5px;
     }
 
     /* Option rows */
@@ -242,20 +250,22 @@ const char kAcHtml[] PROGMEM = R"WEB(<!doctype html>
       font-variant-numeric: tabular-nums;
     }
 
-    /* Footer: delivery feedback */
+    /* Footer: one status pill + why, Resend when the AC may have missed it */
     footer {
       display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
+      gap: 8px;
       align-items: center;
+      min-height: 30px;
     }
 
     .badge {
+      flex: none;
       font-size: 12px;
       padding: 5px 10px;
       border-radius: 999px;
       background: var(--key);
       color: var(--dim);
+      white-space: nowrap;
     }
 
     .badge.ok {
@@ -274,9 +284,44 @@ const char kAcHtml[] PROGMEM = R"WEB(<!doctype html>
     }
 
     #status {
-      margin-left: auto;
+      flex: 1;
+      min-width: 0;
       color: var(--dim);
       font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #resend {
+      flex: none;
+      display: none;
+      min-height: 30px;
+      padding: 0 12px;
+      font-size: 13px;
+      border-radius: 999px;
+      background: rgba(231, 76, 60, .18);
+      color: var(--bad);
+    }
+
+    /* Short screens (phone with browser bars, landscape laptop windows) */
+    @media (max-height: 600px) {
+      button {
+        min-height: 38px;
+      }
+
+      .hero {
+        min-height: 110px;
+      }
+
+      .hero .step {
+        width: 54px;
+        height: 54px;
+      }
+
+      .label {
+        font-size: 11px;
+      }
     }
 
     #offline {
@@ -335,9 +380,9 @@ const char kAcHtml[] PROGMEM = R"WEB(<!doctype html>
     </section>
 
     <footer>
-      <span class="badge" id="echo">IR</span>
-      <span class="badge" id="confirm">AC reaction</span>
+      <span class="badge" id="pill">…</span>
       <span id="status">loading…</span>
+      <button id="resend">Resend</button>
     </footer>
   </main>
 
@@ -355,11 +400,13 @@ const char kAcHtml[] PROGMEM = R"WEB(<!doctype html>
       { v: 'none', label: 'None' }, { v: 'off', label: 'Off in' }, { v: 'on', label: 'On in' },
     ];
     const ON_OFF = [{ v: false, label: 'Off' }, { v: true, label: 'On' }];
-    const CONFIRM = {
-      pending: ['wait', 'AC reacting…'],
-      confirmed: ['ok', 'AC reacted ✓'],
-      unconfirmed: ['bad', 'No AC reaction'],
-      none: ['', 'Reaction: n/a'],
+    // /state "status": what the evidence says about the real AC.
+    const STATUS = {
+      unknown: ['', 'Unknown'],
+      sent: ['', 'Sent'],
+      checking: ['wait', 'Checking…'],
+      verified: ['ok', 'Verified ✓'],
+      unverified: ['bad', 'Not confirmed'],
     };
 
     let state = null;
@@ -387,14 +434,19 @@ const char kAcHtml[] PROGMEM = R"WEB(<!doctype html>
     }
 
     // One command at a time; the hub resends until it hears its own echo (~1 s worst case).
-    async function setAc(fields) {
+    function setAc(fields) {
+      const q = new URLSearchParams(Object.entries(fields).map(([k, v]) => [k, String(v === true ? 1 : v === false ? 0 : v)]));
+      send('/set?' + q);
+    }
+
+    // GET /set or /resend; both answer with the new /state JSON.
+    async function send(url) {
       if (busy || !state) return;
       busy = true;
       document.body.style.cursor = 'progress';
       document.querySelectorAll('button').forEach((b) => (b.disabled = true));
       $('status').textContent = 'sending…';
-      const q = new URLSearchParams(Object.entries(fields).map(([k, v]) => [k, String(v === true ? 1 : v === false ? 0 : v)]));
-      const res = await get('/set?' + q, 4000);
+      const res = await get(url, 4000);
       busy = false;
       document.body.style.cursor = '';
       document.querySelectorAll('button').forEach((b) => (b.disabled = false));
@@ -424,8 +476,9 @@ const char kAcHtml[] PROGMEM = R"WEB(<!doctype html>
     function render(s) {
       state = s;
       $('hero').classList.toggle('off', !s.power);
-      $('power').className = s.power ? 'on' : '';
-      $('power').textContent = s.power ? 'On' : 'Off';
+      const doubt = s.status === 'unverified';
+      $('power').className = (s.power ? 'on' : '') + (doubt ? ' doubt' : '');
+      $('power').textContent = (s.power ? 'On' : 'Off') + (doubt ? '?' : '');
       $('temp').textContent = s.temp + '°';
       $('modeLabel').textContent = s.power ? s.mode + ' · fan ' + s.fan : 'AC is off';
       segment('mode', MODES, 'mode');
@@ -434,20 +487,19 @@ const char kAcHtml[] PROGMEM = R"WEB(<!doctype html>
       segment('sleep', ON_OFF, 'sleep');
       $('hours').textContent = s.hours + 'h';
 
-      if (s.source === 'remote') badge('echo', 'ok', 'From remote');
-      else if (s.echo_ok === true) badge('echo', 'ok', 'IR sent ✓');
-      else if (s.echo_ok === false) badge('echo', 'bad', 'IR not heard');
-      else badge('echo', '', 'IR');
-      badge('confirm', ...(CONFIRM[s.confirm] || CONFIRM.none));
+      badge('pill', ...(STATUS[s.status] || STATUS.unknown));
+      $('resend').style.display = doubt ? 'block' : 'none';
 
       $('airC').textContent = s.air_c == null ? '--' : s.air_c.toFixed(1);
       $('airRh').textContent = s.air_rh == null ? '--' : Math.round(s.air_rh);
-      $('status').textContent = 'via ' + s.source;
+      $('status').textContent = (s.status_reason ? s.status_reason + ' · ' : '') + 'via ' + s.source;
+      $('status').title = $('status').textContent;
     }
 
     // ---- wiring ----
 
     $('power').onclick = () => setAc({ power: !state.power });
+    $('resend').onclick = () => send('/resend');
     document.querySelectorAll('[data-dt]').forEach((b) => {
       b.onclick = () => setAc({ temp: Math.min(30, Math.max(16, state.temp + Number(b.dataset.dt))) });
     });

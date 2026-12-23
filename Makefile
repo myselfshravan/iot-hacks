@@ -5,7 +5,7 @@ APP  ?= ir-hub
 LIBS := --libraries libraries
 DIR  := $(if $(wildcard firmware/$(APP)),firmware/$(APP),$(APP))
 
-.PHONY: build flash ota monitor log check intellisense lights
+.PHONY: build flash ota monitor log check test intellisense lights
 
 build:
 	python3 tools/embed_web.py
@@ -34,6 +34,13 @@ check:
 	  ls $$d*.ino >/dev/null 2>&1 || continue; \
 	  echo "== $$d"; arduino-cli compile -b $(FQBN) $(LIBS) $$d >/dev/null || exit 1; \
 	done; echo "all sketches build"
+
+# Host tests (Mac, no board): Kelvin's status logic.
+test:
+	@mkdir -p .build
+	@c++ -std=c++17 -Wall -Wextra -Ifirmware/ir-hub/src/ac -o .build/verifier_test \
+	  firmware/ir-hub/test/verifier_test.cpp firmware/ir-hub/src/ac/verifier.cpp
+	@.build/verifier_test
 
 intellisense:
 	python3 tools/vscode_intellisense.py

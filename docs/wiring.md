@@ -69,6 +69,14 @@ Verified 2026-10-10: DHT22 reads ~28.7 °C / 39 % RH.
 For "AC reacted" confirmation, put the sensor in the FCU's outlet airflow, using a
 long female-female lead. On the desk it only reports room readings.
 
+## CT clamp (Kelvin power sense): PROPOSED, NOT WIRED
+
+Hypothesis (2026-12-20): an SCT-013-005 on one conductor of the FCU supply. Its tip
+goes to GPIO 34 and its sleeve to a 1.65 V bias point (2× 100k across 3V3/GND, plus a
+10 µF cap to GND). The firmware is off until `kPowerSensePin` is set in `config.h`.
+Full circuit, safety notes (an electrician reaches the conductor) and calibration:
+`docs/kelvin-status.md`.
+
 # Dexi (ESP32 #2): 1.8" ST7735 TFT
 
 Female-female jumpers straight from the TFT header to the ESP32's **left** header

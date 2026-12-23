@@ -2,6 +2,15 @@
 
 > Archived 2026-10-10 from the old HANDOFF.md. Current status lives in HANDOFF.md; layout and rules in CLAUDE.md.
 
+### 2026-12-20: Kelvin status from evidence (unattended night run)
+Prompted on 2026-12-16: the phone status didn't match the real AC. Shipped on its own branch:
+- one `status` field (`unknown`, `sent`, `checking`, `verified`, `unverified`) computed by `src/ac/verifier.*` from the echo, the DHT, and an optional CT clamp;
+- the last transmitted state stored in NVS key `"cmd"`;
+- Resend (page, `/resend`, serial), plus one automatic resend when the CT says the AC ignored a command;
+- the page now shows a status pill, and "On?" when unverified.
+
+The Alexa "Room AC" rename and the echo retry predate this run (2026-10-10). Compiles (`make check`) and the verifier scenarios pass (`make test`); not flashed yet. Details and checklist: `docs/kelvin-status.md`.
+
 
 ---
 

@@ -4,15 +4,19 @@
 //
 // Kelvin builds WAVESS frames from a state model, checks that the hub's own
 // receiver heard each one (resending if not), follows the physical remote, and
-// uses a DHT in the outlet air to confirm the AC really reacted.
+// reports a status from real evidence: a DHT in the outlet air and an optional
+// CT clamp on the AC supply (docs/kelvin-status.md).
 //
 // Code map (src/; Wi-Fi comes from the shared libraries/WifiLink):
 //   config.h               pins and tunables
 //   ac/wavess.*            WAVESS protocol (captures/wavess-protocol.md)
-//   ac/ac_controller.*     AC state, send + echo/retry, remote tracking, persistence
+//   ac/ac_controller.*     AC state, send + echo/retry, remote tracking, persistence, resend
+//   ac/verifier.*          status from evidence: unknown/sent/checking/verified/unverified
+//   ac/reaction_check.h    interface every "did the AC react?" sensor implements
 //   ir/ir_port.*           IR LED + receiver hardware
 //   projector/projector.*  projector NEC codes
-//   sensors/climate.*      DHT readings + reaction confirmation
+//   sensors/climate.*      DHT readings + reaction confirmation (slow check)
+//   sensors/power_sense.*  optional CT clamp: AC on/off (fast check, off by default)
 //   ui/status_led.h        blue LED: solid online, slow blink offline, flicker sending
 //   net/web_api.*          HTTP routes
 //   net/alexa_bridge.*     Alexa (Hue emulation)
@@ -33,16 +37,19 @@
 #include "src/net/web_api.h"
 #include <WifiLink.h>
 #include "src/sensors/climate.h"
+#include "src/sensors/power_sense.h"
 #include "src/serial_console.h"
 #include "src/ui/status_led.h"
 
 IrPort ir(config::kIrSendPin, config::kIrRecvPin, config::kIrRecvPowerPin);
 Climate climate(config::kDhtPin, config::kDhtPowerPin);
+PowerSense power(config::kPowerSensePin, config::kPowerOnMvPp, config::kPowerHysteresisMv,
+                 config::kPowerSettleMs);
 StatusLed led(config::kStatusLedPin);
-AcController ac(ir, climate, led);
+AcController ac(ir, climate, power, led);
 WifiLink wifi;
 WebServer server(80);
-web_api::Deps deps{ac, ir, climate, led, wifi};
+web_api::Deps deps{ac, ir, climate, power, led, wifi};
 bool servicesUp = false;
 
 // secrets.h lists one or more networks; Kelvin joins whichever is in range.
@@ -74,6 +81,7 @@ void setup() {
   led.begin();
   ir.begin();
   climate.begin();
+  power.begin();
   ac.begin();
   ac.onChange(alexa::reflect);
   serial_console::begin(ac, [] { return web_api::healthJson(deps); });
@@ -89,5 +97,7 @@ void loop() {
   serial_console::update();
   if (ir.receive()) ac.onIrFrame(ir.frame());
   climate.update();
+  power.update();
+  ac.update();  // status from sensors; may resend once if the AC ignored a command
   led.update(wifi.online());
 }

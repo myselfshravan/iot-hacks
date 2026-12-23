@@ -49,6 +49,9 @@ String healthJson(const Deps& d) {
   j += ",\"free_heap\":" + String(ESP.getFreeHeap());
   j += ",\"reset_reason\":" + String((int)esp_reset_reason());
   j += ",\"sensor\":" + String(d.climate.ok() ? "true" : "false");
+  j += ",\"power_sense\":" + String(d.power.enabled() ? "true" : "false");
+  int mv = d.power.mvPeakToPeak();
+  j += ",\"power_mv_pp\":" + (mv < 0 ? String("null") : String(mv));
   return j + "}";
 }
 
@@ -60,6 +63,10 @@ void registerRoutes(WebServer& server, const Deps& d) {
   server.on("/health", HTTP_GET,
             [] { srv->send(200, "application/json", healthJson(*deps)); });
   server.on("/set", HTTP_GET, handleSet);
+  server.on("/resend", HTTP_GET, [] {
+    deps->ac.resend("app");
+    srv->send(200, "application/json", deps->ac.json());
+  });
   server.on("/projector", HTTP_GET,
             [] { srv->send_P(200, "text/html", kProjectorHtml); });
   server.on("/api/projector", HTTP_GET, handleProjector);
