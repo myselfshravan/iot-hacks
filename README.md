@@ -98,3 +98,7 @@ make check                 # compile every sketch
 | `tools/` | Serial logging, web embedding, `lights.sh` |
 
 Current status: [`HANDOFF.md`](HANDOFF.md). Contributor and agent notes: [`CLAUDE.md`](CLAUDE.md).
+
+## License
+
+[MIT](LICENSE)
