@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: "services/dexi-brain/pyproject.toml"
+
+      - name: Install dexi-brain
+        run: python -m pip install -e services/dexi-brain pytest
+
+      # The laptop side of Dexi, against a fake pet and a fake LLM. Firmware is not built here.
+      - name: Run dexi-brain's tests
+        working-directory: services/dexi-brain
+        run: python -m pytest -q -rs
