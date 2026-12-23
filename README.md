@@ -4,7 +4,7 @@
 
 **Latest build: a DIY Ambilight for under ₹1,000.** 102 LEDs around a monitor, one ESP32, firmware written from scratch. A new colour hits the strip **~75 ms** after the screen changes.
 
-[![Anime fight on the DIY Ambilight](https://img.youtube.com/vi/OhIqszJstaU/hqdefault.jpg)](https://youtu.be/OhIqszJstaU)
+[![Anime fight on the DIY Ambilight](docs/ambilight.gif)](https://youtu.be/OhIqszJstaU)
 
 ▶ [Anime fight](https://youtu.be/OhIqszJstaU) · [Houdini fluid simulation](https://youtube.com/shorts/ALgWMjIhsi8) · [Full build story](https://blog.shravanrevanna.me/i-built-my-own-ambilight-for-under-1k)
 
