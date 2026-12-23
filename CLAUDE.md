@@ -12,6 +12,7 @@ for the current status.
 | `firmware/ambient-lights/` | Pointer only: the monitor LED strip now lives in Dexi (`firmware/dexi/src/light/`) |
 | `firmware/dexi/` | ESP32 #2: **Dexi**, the AI desk pet on a 1.8" TFT (face engine, touch, HTTP API) + the monitor LED strip |
 | `services/dexi-brain/` | Python (uv) brain for Dexi on the Mac: any OpenAI-compatible LLM; config in git-ignored `.env` |
+| `services/ambisync/` | Standalone Ambilight alternative: macOS host (Python/uv) samples the screen edges and streams WLED realtime UDP; optional PlatformIO firmware in `firmware/` for a separate ESP32 (FastLED). Drives stock WLED too. `uv run pytest` |
 | `libraries/` | Arduino libraries shared by all firmware (`WifiLink`); the Makefile passes `--libraries libraries` |
 | `experiments/` | Lab notebook: numbered one-off sketches. Don't edit; copy ideas into `firmware/`. |
 | `captures/` | Decoded protocols (`*.md`) + verbatim serial logs (`raw/`, never edit) |

@@ -1,0 +1,10 @@
+.venv/
+.uv-cache/
+__pycache__/
+*.pyc
+.pytest_cache/
+ambisync.toml
+firmware/.pio/
+firmware/include/secrets.h
+build/
+dist/
