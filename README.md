@@ -1,5 +1,7 @@
 # iot-hacks
 
+[![CI](https://github.com/myselfshravan/iot-hacks/actions/workflows/ci.yml/badge.svg)](https://github.com/myselfshravan/iot-hacks/actions/workflows/ci.yml)
+
 **Three working smart-home devices on ₹420 ESP32 boards, built by a software engineer who started with zero electronics experience.** A screen-following Ambilight for under ₹1,000. An AI desk pet with an LLM brain. An AC remote whose IR protocol I reverse-engineered from scratch, now answering to Alexa.
 
 **Latest build: a DIY Ambilight for under ₹1,000.** 102 LEDs around a monitor, one ESP32, firmware written from scratch. A new colour hits the strip **~75 ms** after the screen changes.
